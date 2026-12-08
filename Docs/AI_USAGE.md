@@ -35,6 +35,7 @@
 - The Docker review path was tested end to end: Nginx served the production frontend, its API proxy returned five products, an enquiry was accepted, and the resulting email appeared in Mailpit.
 - The first enquiry modal layout rendered correctly on desktop but did not provide a good mobile fit. AI suggestions were iteratively reviewed with measured browser rectangles at 320px, 375px, and 430px widths, then corrected with minimum-width, wrapping, viewport, and overflow rules.
 - Browser testing exposed inconsistent Escape-key closing. A document-level handler and a regression test were added rather than accepting browser-specific native dialog behavior.
+- Search was refactored from substring and category-specific matching to a reusable ranked token engine, then extended with generic facet fields so a category match restricts results. Tests were written and run before implementation. Trailing-`s` normalization was removed at the owner's direction; the resulting `MENS` conflict was resolved by indexing an apostrophe-collapsed alias for possessives (query tokenization unchanged), and the no-matching-category conflict was resolved by documenting text-search fallback as intended and updating that single test. A later real-data check found `Women's Legends Naga Gold` (a `jewelery` product) returned nothing because `women` matched `women's clothing` and hard-filtered the results; the facet filter now falls back to text search when the filtered set has no full match, with regression tests.
 
 ## How AI output was reviewed
 

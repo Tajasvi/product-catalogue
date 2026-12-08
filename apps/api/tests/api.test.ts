@@ -5,7 +5,7 @@ import type { ApiConfig } from "../src/config.js";
 import type { Product } from "../src/domain/catalogue.js";
 import type { EmailMessage, EmailSender } from "../src/ports/email-sender.js";
 import type { ProductProvider } from "../src/ports/product-provider.js";
-import { sampleProducts } from "./fixtures.js";
+import { product, sampleProducts } from "./fixtures.js";
 
 const config: ApiConfig = {
   port: 3000,
@@ -112,9 +112,120 @@ describe("catalogue API", () => {
     expect(category.body.meta).toEqual({ query: "electronics", total: 3 });
   });
 
+  it("returns only men's clothing for a men search", async () => {
+    products.products = [
+      product(1, { title: "Plain shirt", category: "men's clothing" }),
+      product(2, { title: "Men's jacket", category: "women's clothing" }),
+      product(3, { description: "For men", category: "electronics" }),
+      product(4, { title: "Plain coat", category: " MEN'S CLOTHING " }),
+    ];
+
+    const response = await request(app).get("/api/products?q=%20MeN%20").expect(200);
+    expect(response.body.data.map((item: Product) => item.id)).toEqual([1, 4]);
+    expect(response.body.meta).toEqual({ query: "MeN", total: 2 });
+  });
+
+  it("falls back to text search when no category matches men", async () => {
+    products.products = [
+      product(1, { title: "For men", category: "women's clothing" }),
+    ];
+
+    const response = await request(app).get("/api/products?q=men").expect(200);
+    expect(response.body.data.map((item: Product) => item.id)).toEqual([1]);
+    expect(response.body.meta).toEqual({ query: "men", total: 1 });
+  });
+
+  it("restricts men and women searches to their own category", async () => {
+    products.products = [
+      product(1, { title: "Men's jacket", category: "men's clothing" }),
+      product(2, { title: "Women's jacket for men", category: "women's clothing" }),
+      product(3, { title: "Plain shirt", category: "men's clothing" }),
+      product(4, { title: "Women's coat", description: "Not for men", category: "women's clothing" }),
+      product(5, { title: "Mentor planner", description: "For men and women", category: "home" }),
+    ];
+
+    for (const query of ["men", "men's"]) {
+      const response = await request(app).get("/api/products").query({ q: query }).expect(200);
+      expect(response.body.data.map((item: Product) => item.id)).toEqual([1, 3]);
+      expect(response.body.meta).toEqual({ query, total: 2 });
+    }
+
+    const women = await request(app).get("/api/products?q=women").expect(200);
+    expect(women.body.data.map((item: Product) => item.id)).toEqual([2, 4]);
+    const mixed = await request(app).get("/api/products?q=men%20jacket").expect(200);
+    expect(mixed.body.data.map((item: Product) => item.id)).toEqual([1]);
+  });
+
+  it("treats MENS and mens jacket like men and men jacket", async () => {
+    products.products = [
+      product(1, { title: "Men's jacket", category: "men's clothing" }),
+      product(2, { title: "Plain shirt", category: "men's clothing" }),
+      product(3, { title: "Women's jacket", category: "women's clothing" }),
+    ];
+
+    const mens = await request(app).get("/api/products?q=MENS").expect(200);
+    expect(mens.body.data.map((item: Product) => item.id)).toEqual([1, 2]);
+    const jacket = await request(app).get("/api/products?q=mens%20jacket").expect(200);
+    expect(jacket.body.data.map((item: Product) => item.id)).toEqual([1]);
+  });
+
+  it("does not let mens match womens, and keeps the facet filter for mens jacket", async () => {
+    products.products = [
+      product(1, { title: "Men's jacket", category: "men's clothing" }),
+      product(2, { title: "Women's jacket", category: "women's clothing" }),
+      product(3, { title: "New arrivals", category: "home" }),
+    ];
+
+    const womens = await request(app).get("/api/products?q=womens").expect(200);
+    expect(womens.body.data.map((item: Product) => item.id)).toEqual([2]);
+    const mens = await request(app).get("/api/products?q=mens").expect(200);
+    expect(mens.body.data.map((item: Product) => item.id)).toEqual([1]);
+    const news = await request(app).get("/api/products?q=news").expect(200);
+    expect(news.body.data).toEqual([]);
+  });
+
+  it("finds a product in another category when only part of the query matches a category", async () => {
+    products.products = [
+      product(1, {
+        title: "John Hardy Women's Legends Naga Gold & Silver Dragon Station Chain Bracelet",
+        category: "jewelery",
+      }),
+      product(2, { title: "Women's Jacket", category: "women's clothing" }),
+      product(3, { title: "Men's Jacket", category: "men's clothing" }),
+    ];
+
+    for (const query of ["Women's Legends Naga Gold", "womens legends naga", "legends naga"]) {
+      const response = await request(app).get("/api/products").query({ q: query }).expect(200);
+      expect(response.body.data.map((item: Product) => item.id)).toEqual([1]);
+    }
+    const women = await request(app).get("/api/products?q=women").expect(200);
+    expect(women.body.data.map((item: Product) => item.id)).toEqual([2]);
+  });
+
+  it("returns nothing for a prefix that only appears inside other words", async () => {
+    products.products = [
+      product(1, { title: "Plain shirt", category: "men's clothing" }),
+      product(2, { title: "Desk planner", category: "home" }),
+    ];
+
+    const response = await request(app).get("/api/products?q=mentor").expect(200);
+    expect(response.body.data).toEqual([]);
+  });
+
+  it("ranks title matches above description matches", async () => {
+    products.products = [
+      product(1, { description: "A warm jacket" }),
+      product(2, { title: "Winter jacket" }),
+    ];
+
+    const response = await request(app).get("/api/products?q=jacket").expect(200);
+    expect(response.body.data.map((item: Product) => item.id)).toEqual([2, 1]);
+  });
+
   it("rejects missing and invalid search terms", async () => {
     await request(app).get("/api/products").expect(400);
     await request(app).get("/api/products?q=%20").expect(400);
+    await request(app).get("/api/products?q=!!!").expect(400);
   });
 
   it("returns a product and handles invalid or missing product IDs", async () => {

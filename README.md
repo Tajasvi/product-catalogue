@@ -63,8 +63,8 @@ This runs strict type-checking, all backend/frontend tests, production builds, a
 - `ProductProvider` isolates the product data source
 - `EmailSender` isolates SMTP/Mailpit from enquiry behavior
 - Design tokens and reusable components isolate the visual theme
-- `DECISIONS.md` records assumptions, cuts, and follow-ups
-- `AI_USAGE.md` records AI direction and review
+- [Docs/DECISIONS.md](Docs/DECISIONS.md) records assumptions, cuts, and follow-ups
+- [Docs/AI_USAGE.md](Docs/AI_USAGE.md) records AI direction and review
 
-See `ARCHITECTURE.md` for the HTTP contract and system boundaries.
+See [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) for the HTTP contract and system boundaries.
 

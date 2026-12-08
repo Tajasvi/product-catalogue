@@ -17,7 +17,7 @@ export function SearchPage() {
       <header className="page-heading">
         <p className="eyebrow">Catalogue search</p>
         <h1>{query ? `Results for “${query}”` : "Search the catalogue"}</h1>
-        <p>Matching product titles, descriptions, and categories.</p>
+        <p>Matching words in product titles, descriptions, and categories. Searching for a category name, such as “men”, shows only products in that category.</p>
       </header>
       {!query ? (
         <div className="state-card">

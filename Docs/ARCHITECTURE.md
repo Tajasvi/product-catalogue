@@ -72,6 +72,19 @@ Expected status codes:
 - `502`: invalid response or failure from Fake Store
 - `503`: the email provider cannot deliver the enquiry
 
+## Search
+
+Search normalizes case, accents, possessives (`men's` becomes `men`), and
+punctuation into tokens. Items are indexed with an extra apostrophe-collapsed alias for possessives (`men's` is indexed as `men` and `mens`); queries are tokenized as typed. Fields marked as facets (the product category) act as
+filters: the items whose facet value matches the most query tokens by prefix are
+kept, and those tokens need no further match. Every remaining query token must
+prefix a token in the title, category, or description. If no item in the filtered
+set matches the whole query (for example `Women's Legends Naga Gold`, where
+`women` matches the `women's clothing` category but the product is in `jewelery`),
+or no facet value matches, all items are searched as text instead. Results are ranked by the best matching field per
+token: title (3), category (2), description (1), with original order for ties.
+Queries without searchable tokens return `400`.
+
 ## Category ordering
 
 Products are sorted by descending `rating.rate`, then descending `rating.count`, and finally ascending product ID for stable output. The first product and exact ties with it are `topRated`; every other product appears in `additional`.

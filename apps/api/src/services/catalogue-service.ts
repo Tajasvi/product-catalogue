@@ -2,6 +2,8 @@ import type { Category, CategoryProducts, Product } from "../domain/catalogue.js
 import { AppError } from "../errors/app-error.js";
 import type { ProductProvider } from "../ports/product-provider.js";
 import { assertFeaturedProducts } from "../contracts/featured-products.js";
+import { productSearchConfig } from "../search/product-search.js";
+import { searchItems, tokenize } from "../search/search.js";
 
 export function categorySlug(name: string): string {
   return name
@@ -58,15 +60,10 @@ export class CatalogueService {
   }
 
   async search(term: string): Promise<Product[]> {
-    const query = term.trim().toLocaleLowerCase();
-    if (!query) {
+    if (tokenize(term).length === 0) {
       throw new AppError(400, "VALIDATION_ERROR", "Enter a search term.");
     }
-    return (await this.provider.getProducts()).filter((product) =>
-      [product.title, product.description, product.category].some((value) =>
-        value.toLocaleLowerCase().includes(query),
-      ),
-    );
+    return searchItems(await this.provider.getProducts(), term, productSearchConfig);
   }
 
   async getProduct(id: number): Promise<Product> {
